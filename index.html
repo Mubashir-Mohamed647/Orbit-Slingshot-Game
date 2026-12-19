@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>ORBIT SLINGSHOT</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050712'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%235edbff' stroke-width='2.5' stroke-dasharray='8 5'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%233278d9' stroke='%23a3e8ff' stroke-width='2'/%3E%3Ccircle cx='50' cy='18' r='4.5' fill='%23ffd166'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Orbitron:wght@600;800;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Top Minimal HUD -->
+      <header id="hud" class="hud hidden">
+        <div class="hud-left">
+          <button id="btn-pause" class="hud-btn" title="Pause (Esc / P)">PAUSE</button>
+          <div class="level-badge">
+            <span id="hud-mode" class="mode-pill">STORY</span>
+            <span id="hud-level-title" class="level-title">LV 1</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="hud-probes-wrap" class="pips-group">
+            <span class="hud-label">PROBES</span>
+            <div id="hud-launches" class="pips"></div>
+          </div>
+          <div id="hud-stars-wrap" class="stars-group">
+            <span class="hud-label">STARS</span>
+            <div id="hud-stars" class="stars-row"></div>
+          </div>
+          <div id="hud-boss-hp-wrap" class="boss-hp-wrap hidden">
+            <span class="hud-label boss-label">BOSS</span>
+            <div id="hud-boss-hp" class="boss-pips"></div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-overview" class="hud-btn hidden" title="Overview (O)">MAP</button>
+          <button id="btn-speed" class="hud-btn" title="Fast Forward (F)">1X</button>
+          <button id="btn-abort" class="hud-btn danger hidden" title="Abort (A)">ABORT</button>
+          <button id="btn-mute" class="hud-btn" title="Mute (M)">SFX</button>
+        </div>
+      </header>
+
+      <!-- Modal / Title Overlay -->
+      <div id="overlay" class="overlay">
+        <div id="overlay-card" class="overlay-card"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
