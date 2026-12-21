@@ -66,8 +66,15 @@ export function getUnseenObstaclesForLevel(
   const seenSet = new Set<ObstacleGuideKind>(seen);
   const present = new Set<ObstacleGuideKind>();
 
-  const planetsToCheck = level.isEndless
-    ? level.planets.filter((p) => p.x >= level.spawn.x - 40)
+  const isStretchView = Boolean(
+    level.isEndless || (level.launchpads && level.launchpads.length > 1)
+  );
+  const planetsToCheck = isStretchView
+    ? level.planets.filter(
+        (p) =>
+          p.x >= level.spawn.x - 40 &&
+          (!level.target || p.x <= level.target.x + 280)
+      )
     : level.planets;
 
   for (const planet of planetsToCheck) {

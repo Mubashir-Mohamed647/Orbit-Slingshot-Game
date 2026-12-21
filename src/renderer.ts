@@ -225,9 +225,16 @@ export function renderFrame(
     }
   }
 
-  // Target portal (or next Target Launchpad in Endless / Boss gauntlet)
+  // Target portal (or next Target Launchpad in Endless / multi-pad Gauntlet)
   if (level.target) {
-    if (level.isEndless || level.launchpads) {
+    const lastPad = level.launchpads?.[level.launchpads.length - 1];
+    const isFinalMultiPadPortal = Boolean(
+      !level.boss &&
+        lastPad &&
+        Math.abs(level.target.x - lastPad.x) < 1 &&
+        Math.abs(level.target.y - lastPad.y) < 1
+    );
+    if ((level.isEndless || level.launchpads) && !isFinalMultiPadPortal) {
       drawEndlessTargetPad(
         ctx,
         level.target.x,

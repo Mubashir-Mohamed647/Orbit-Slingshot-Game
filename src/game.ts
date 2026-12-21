@@ -53,7 +53,7 @@ export class OrbitSlingshotGame {
   private phase: Phase = 'menu';
   private pausedFromPhase: 'aiming' | 'flying' = 'aiming';
   private levelIndex = 0;
-  private bossPadIndex = 0;
+  private stagePadIndex = 0;
   private endlessPadsCleared = 0;
   private endlessTotalStars = 0;
   private endlessSeed = 4242;
@@ -73,7 +73,7 @@ export class OrbitSlingshotGame {
   };
 
   private collectedStarIds = new Set<string>();
-  private bankedBossStarIds = new Set<string>();
+  private bankedStarIds = new Set<string>();
   private bossRuntime: BossRuntimeState | undefined;
 
   private isDragging = false;
@@ -232,20 +232,24 @@ export class OrbitSlingshotGame {
     this.resetLevelState();
   }
 
-  private createBossStretchLevel(padIndex: number): LevelDef {
-    const levels = this.getCampaignLevels(this.mode === 'hardcore' ? 'hardcore' : 'standard');
-    const base = levels[11];
+  private createMultiPadStretchLevel(padIndex: number): LevelDef {
+    const levels = this.getCampaignLevels(
+      this.mode === 'hardcore' ? 'hardcore' : 'standard'
+    );
+    const base = levels[this.levelIndex];
     const pads = base.launchpads!;
     const spawn = pads[padIndex];
     const pastLaunchpads = pads.slice(0, padIndex);
-    const isFinalPad = padIndex >= pads.length - 1;
-    const nextPad = isFinalPad ? null : pads[padIndex + 1];
+    const isBoss = Boolean(base.boss);
+    const isFinalBossCoreStretch = isBoss && padIndex >= pads.length - 1;
+    const nextPad = isFinalBossCoreStretch ? null : pads[padIndex + 1];
+    const targetRadius = base.target?.radius ?? 34;
 
     return {
       ...base,
       spawn: { ...spawn },
       pastLaunchpads,
-      target: nextPad ? { x: nextPad.x, y: nextPad.y, radius: 34 } : undefined,
+      target: nextPad ? { x: nextPad.x, y: nextPad.y, radius: targetRadius } : undefined,
       bounds: {
         minX: spawn.x - 280,
         maxX: nextPad ? nextPad.x + 280 : base.worldWidth + 240,
@@ -261,7 +265,7 @@ export class OrbitSlingshotGame {
 
   private resetLevelState(): void {
     this.launchesLeft = this.getMaxLaunches();
-    this.bankedBossStarIds.clear();
+    this.bankedStarIds.clear();
     this.ghostTrail = [];
     this.particles = [];
     this.phaseFlashTimer = 0;
@@ -270,10 +274,10 @@ export class OrbitSlingshotGame {
     this.btnOverviewEl.classList.toggle('active', false);
     this.cameraX = 0;
     this.timeSec = 0;
-    this.bossPadIndex = 0;
+    this.stagePadIndex = 0;
 
-    if (this.currentLevel.boss && this.currentLevel.launchpads) {
-      this.currentLevel = this.createBossStretchLevel(0);
+    if (this.currentLevel.launchpads && this.currentLevel.launchpads.length > 1) {
+      this.currentLevel = this.createMultiPadStretchLevel(0);
     }
 
     if (this.currentLevel.boss) {
@@ -309,7 +313,7 @@ export class OrbitSlingshotGame {
     this.dragLaunchVel = null;
     this.previewPoints = [];
     this.activeAttemptTrail = [{ ...this.currentLevel.spawn }];
-    this.collectedStarIds.clear();
+    this.collectedStarIds = new Set(this.bankedStarIds);
 
     this.probe = {
       pos: { ...this.currentLevel.spawn },
@@ -338,10 +342,12 @@ export class OrbitSlingshotGame {
     this.hudTitleEl.textContent =
       this.mode === 'endless'
         ? `PAD ${this.endlessPadsCleared}`
-        : this.currentLevel.boss && this.currentLevel.launchpads
-          ? this.bossRuntime?.phase === 2
-            ? 'BOSS · CORE'
-            : `BOSS · PAD ${Math.min(5, this.bossPadIndex + 1)}/5`
+        : this.currentLevel.launchpads && this.currentLevel.launchpads.length > 1
+          ? this.currentLevel.boss
+            ? this.bossRuntime?.phase === 2
+              ? 'BOSS · CORE'
+              : `BOSS · PAD ${Math.min(5, this.stagePadIndex + 1)}/5`
+            : `LV ${this.currentLevel.id} · ${this.stagePadIndex + 1}/${this.currentLevel.launchpads.length - 1}`
           : `LV ${this.currentLevel.id}`;
 
     this.hudLaunchesEl.innerHTML = '';
@@ -364,9 +370,11 @@ export class OrbitSlingshotGame {
       countEl.textContent = `★ ${this.endlessTotalStars}`;
       this.hudStarsEl.appendChild(countEl);
     } else {
-      const activeStarCount = this.currentLevel.boss
-        ? new Set([...this.bankedBossStarIds, ...this.collectedStarIds]).size
-        : this.collectedStarIds.size;
+      const activeStarCount =
+        this.currentLevel.boss ||
+        (this.currentLevel.launchpads && this.currentLevel.launchpads.length > 1)
+          ? new Set([...this.bankedStarIds, ...this.collectedStarIds]).size
+          : this.collectedStarIds.size;
 
       for (let i = 0; i < 3; i++) {
         const starEl = document.createElement('span');
@@ -502,7 +510,7 @@ export class OrbitSlingshotGame {
     if (
       this.currentLevel.boss &&
       this.bossRuntime &&
-      this.bossPadIndex >= (this.currentLevel.launchpads?.length ?? 0) - 1 &&
+      this.stagePadIndex >= (this.currentLevel.launchpads?.length ?? 0) - 1 &&
       this.bossRuntime.phase === 1
     ) {
       this.bossRuntime.padOrbs = [];
@@ -571,8 +579,16 @@ export class OrbitSlingshotGame {
   }
 
   private handleTargetWin(pos: Vec2): void {
-    const isBossPad = Boolean(this.currentLevel.boss && this.currentLevel.launchpads);
-    if (!isBossPad) {
+    const hasMultiPad = Boolean(
+      this.currentLevel.launchpads && this.currentLevel.launchpads.length > 1
+    );
+    const isBossPad = Boolean(this.currentLevel.boss && hasMultiPad);
+    const isIntermediateStagePad =
+      hasMultiPad &&
+      (isBossPad ||
+        this.stagePadIndex < this.currentLevel.launchpads!.length - 2);
+
+    if (!isIntermediateStagePad) {
       this.sound.playVictory();
     } else {
       this.sound.playStar(2);
@@ -596,21 +612,27 @@ export class OrbitSlingshotGame {
       return;
     }
 
-    if (isBossPad) {
+    if (isIntermediateStagePad) {
       for (const sid of this.collectedStarIds) {
-        this.bankedBossStarIds.add(sid);
+        this.bankedStarIds.add(sid);
       }
-      if (this.bossRuntime) {
+      if (isBossPad && this.bossRuntime) {
         spawnBossPadOrb(this.bossRuntime, pos);
       }
-      this.bossPadIndex += 1;
+      this.stagePadIndex += 1;
       this.ghostTrail = [];
-      this.currentLevel = this.createBossStretchLevel(this.bossPadIndex);
+      this.currentLevel = this.createMultiPadStretchLevel(this.stagePadIndex);
       this.prepareNextProbe();
+      this.maybeShowObstacleGuides();
       return;
     }
 
-    const starsEarned = this.collectedStarIds.size;
+    for (const sid of this.collectedStarIds) {
+      this.bankedStarIds.add(sid);
+    }
+    const starsEarned = hasMultiPad
+      ? this.bankedStarIds.size
+      : this.collectedStarIds.size;
 
     if (this.mode === 'standard') {
       const prev = this.save.standardStars[this.currentLevel.id] ?? 0;
@@ -653,7 +675,7 @@ export class OrbitSlingshotGame {
     this.bossRuntime.hitFlash = 0.25;
 
     for (const sid of this.collectedStarIds) {
-      this.bankedBossStarIds.add(sid);
+      this.bankedStarIds.add(sid);
     }
 
     if (this.activeAttemptTrail.length > 2) {
@@ -663,7 +685,7 @@ export class OrbitSlingshotGame {
     if (this.bossRuntime.hp <= 0) {
       this.sound.playVictory();
       this.spawnBurst({ x: this.bossRuntime.x, y: this.bossRuntime.y }, '#ffd166', 65);
-      const starsEarned = this.bankedBossStarIds.size;
+      const starsEarned = this.bankedStarIds.size;
 
       if (this.mode === 'standard') {
         const newlyUnlocked = !this.save.storyCompleted;
