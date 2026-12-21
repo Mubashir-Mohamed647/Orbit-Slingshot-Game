@@ -382,34 +382,92 @@ describe('Orbit Slingshot physics & level verification', () => {
     }
   });
 
-  it('verifies all 11 Hardcore levels have a human-playable 3-star risky trajectory', () => {
-    const failed: number[] = [];
+  it('verifies all 11 multi-stage Hardcore levels and spread 3-star paths', () => {
+    const expectedPadCounts: Record<number, number> = {
+      1: 3,
+      2: 3,
+      3: 3,
+      4: 4,
+      5: 4,
+      6: 4,
+      7: 5,
+      8: 5,
+      9: 5,
+      10: 6,
+      11: 6,
+    };
+
     for (let i = 0; i < 11; i++) {
       const lvl = HARDCORE_LEVELS[i];
-      expect(lvl.planets.length).toBeGreaterThanOrEqual(7);
-      const threeStarWin = findHumanPlayableRiskyPath(lvl, true);
-      if (!threeStarWin) {
-        failed.push(lvl.id);
-        const best = findHumanPlayableRiskyPath(lvl, false);
-        if (best) {
-          const p = best.path;
-          const s1 = p[Math.floor(p.length * 0.25)];
-          const s2 = p[Math.floor(p.length * 0.52)];
-          const s3 = p[Math.floor(p.length * 0.78)];
-          console.log(
-            `REPOSITION_HC_${lvl.id} (frac=${best.frac.toFixed(2)}, angle=${best.angle.toFixed(2)}, clr=${best.minClearance.toFixed(1)}):`,
-            JSON.stringify([
-              { x: Math.round(s1.x), y: Math.round(s1.y) },
-              { x: Math.round(s2.x), y: Math.round(s2.y) },
-              { x: Math.round(s3.x), y: Math.round(s3.y) },
-            ])
-          );
-        } else {
-          console.log(`NO_HUMAN_PATH_HC_${lvl.id}`);
+      const pads = lvl.launchpads;
+      expect(pads?.length, `HC ${lvl.id} launchpad count`).toBe(
+        expectedPadCounts[lvl.id]
+      );
+      expect(lvl.stars.length, `HC ${lvl.id} star count`).toBe(3);
+
+      const collectibleStarIds = new Set<string>();
+      const stagesWithStars = new Set<number>();
+
+      for (let s = 0; s < pads!.length - 1; s++) {
+        const stageStars = lvl.stars.filter(
+          (st) => st.x >= pads![s].x && st.x <= pads![s + 1].x
+        );
+        const stretch: LevelDef = {
+          ...lvl,
+          spawn: pads![s],
+          stars: stageStars,
+          target: {
+            x: pads![s + 1].x,
+            y: pads![s + 1].y,
+            radius: lvl.target!.radius,
+          },
+          bounds: {
+            minX: pads![s].x - 280,
+            maxX: pads![s + 1].x + 280,
+            minY: -220,
+            maxY: lvl.worldHeight + 220,
+          },
+        };
+
+        let solvedStage = false;
+        let solvedWithStageStars = false;
+
+        for (let frac = 0.54; frac <= 0.96; frac += 0.03) {
+          for (let angle = -0.96; angle <= 0.96; angle += 0.028) {
+            const run = simulateShot(stretch, frac, angle, 0);
+            if (!run.won || !run.inView || run.minClearance < 11) continue;
+            const n1 = simulateShot(stretch, frac, angle - 0.008, 0);
+            const n2 = simulateShot(stretch, frac, angle + 0.008, 0);
+            if (!n1.won || !n2.won) continue;
+
+            solvedStage = true;
+            if (run.stars === stageStars.length) {
+              solvedWithStageStars = true;
+              for (const st of stageStars) {
+                collectibleStarIds.add(st.id);
+              }
+              if (stageStars.length > 0) {
+                stagesWithStars.add(s);
+              }
+              break;
+            }
+          }
+          if (solvedWithStageStars) break;
         }
+
+        expect(solvedStage, `HC ${lvl.id} stage ${s} playable path`).toBe(true);
+        expect(
+          solvedWithStageStars,
+          `HC ${lvl.id} stage ${s} star collection`
+        ).toBe(true);
       }
+
+      expect(collectibleStarIds.size, `HC ${lvl.id} total stars`).toBe(3);
+      expect(
+        stagesWithStars.size,
+        `HC ${lvl.id} stars spread across stages`
+      ).toBeGreaterThanOrEqual(2);
     }
-    expect(failed).toEqual([]);
   });
 
   it('verifies Hardcore Level 12 Boss 2-phase 6-pad gauntlet and stars', () => {
